@@ -141,10 +141,11 @@
         <button type="submit" class="sm">Buscar</button>
         {% if q or solo_pend %}<a class="btn gray sm" href="{{ url_for('index') }}">✕ Limpiar</a>{% endif %}
         <a class="btn sm" href="{{ url_for('descargar_pdfs_zip', q=q, pendientes='1' if solo_pend else None) }}" title="Descarga en .zip los PDF vigentes de las filas que ves aquí">📦 ZIP de PDFs</a>
+        <button type="button" class="btn sm gray" id="copy-table-btn" title="Copia la tabla visible (lista para pegar en Excel)">📋 Copiar tabla</button>
       </form>
     </div>
     <div class="scroll">
-    <table>
+    <table id="registro-table">
       <tr>
         <th>Fecha proc.</th><th>Archivo</th><th>Tipo acta</th><th>Actividad</th>
         <th>Nombre</th><th>DNI</th><th>Cod. Inv.</th><th>Descripción</th><th>Revisar</th><th></th>
@@ -224,6 +225,51 @@
     submitBtn.disabled = true;
     submitBtn.textContent = '⏳ Procesando...';
   });
+
+  const copyBtn = document.getElementById('copy-table-btn');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', () => {
+      const table = document.getElementById('registro-table');
+      const rows = Array.from(table.querySelectorAll('tr'));
+      const lines = rows.map(row => {
+        const cells = Array.from(row.querySelectorAll('th, td'));
+        // Omite la última columna (iconos de editar/descargar PDF)
+        return cells.slice(0, cells.length - 1).map(c => c.textContent.trim()).join('\t');
+      });
+      const text = lines.join('\n');
+
+      const restoreLabel = () => {
+        copyBtn.textContent = '📋 Copiar tabla';
+      };
+      const onCopied = () => {
+        copyBtn.textContent = '✅ Copiado';
+        setTimeout(restoreLabel, 1500);
+      };
+      const onFailed = () => {
+        copyBtn.textContent = '⚠️ No se pudo copiar';
+        setTimeout(restoreLabel, 2000);
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(onCopied).catch(onFailed);
+      } else {
+        // Respaldo para navegadores/contextos sin API de portapapeles
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          onCopied();
+        } catch (e) {
+          onFailed();
+        }
+        document.body.removeChild(ta);
+      }
+    });
+  }
 </script>
 </body>
 </html>
